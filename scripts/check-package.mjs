@@ -110,6 +110,8 @@ export function checkPackage(composeText, manifestText) {
   check(has('API_MASTER_KEY=${OPENWA_API_KEY}'), 'the gateway must take its key from the install setting, or the key the admin typed opens nothing');
   check(has('RESOLVE_LID_TO_PHONE=true'), 'without this a sender behind a WhatsApp privacy id cannot be matched to the admin command list');
 
+  check(has('MEDIA_DOWNLOAD_ENABLED=false'), 'without this the gateway downloads and keeps every file anyone sends to the number, strangers included');
+
   // The API throttle must sit above the fastest the platform can send, or a long run of
   // messages is cut off part-way. Figures from OpenMasjidOS notify/whatsapp.ts.
   const REQUESTS_PER_MESSAGE = 5; // session check, number check, typing on, typing off, send

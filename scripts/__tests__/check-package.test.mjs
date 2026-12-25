@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import YAML from 'yaml';
 import { checkPackage } from '../check-package.mjs';
 
 const read = (name) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
@@ -33,6 +34,18 @@ test('the gateway key must come from the install setting', () => {
 
 test('privacy ids must be resolved to phone numbers', () => {
   broken(compose, 'RESOLVE_LID_TO_PHONE=true', 'RESOLVE_LID_TO_PHONE=false', /privacy id/);
+});
+
+test('files sent in by anyone are never downloaded', () => {
+  broken(compose, 'MEDIA_DOWNLOAD_ENABLED=false', 'MEDIA_DOWNLOAD_ENABLED=true', /every file anyone sends/);
+  // Left out, upstream's own default is to download.
+  broken(compose, '- MEDIA_DOWNLOAD_ENABLED=false', '- UNRELATED=1', /every file anyone sends/);
+});
+
+test('the key has the name OpenMasjidOS gives it in Settings', () => {
+  const key = YAML.parse(manifest).settings.find((s) => s.key === 'OPENWA_API_KEY');
+  assert.match(key.label, /^OpenWA key\b/);
+  for (const text of [manifest, read('README.md')]) assert.doesNotMatch(text, /gateway key/i);
 });
 
 test('rate limits that would cut a large send short are refused', () => {

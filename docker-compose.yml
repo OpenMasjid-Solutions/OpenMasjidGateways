@@ -78,6 +78,14 @@ services:
       - SESSION_DATA_PATH=/app/data/sessions
       - STORAGE_TYPE=local
       - STORAGE_LOCAL_PATH=/app/data/media
+      # Upstream's default downloads every photo, voice note, video and file anyone sends to
+      # the number, strangers included, up to 50 MB each, and keeps it for good. With this off
+      # the message still arrives, with its text or caption and the file's type and size, but
+      # the file is never fetched. Attachments the masjid SENDS are unaffected.
+      # It is all or nothing: GET …/messages/:chatId/:messageId/media then has nothing to give,
+      # so OpenMasjidOS cannot read an admin's voice note or picture while this is off.
+      # Not MEDIA_DOWNLOAD_MAX_BYTES: that also caps what the masjid can send.
+      - MEDIA_DOWNLOAD_ENABLED=false
       - REDIS_ENABLED=false
       - CACHE_ENABLED=false
 

@@ -63,14 +63,16 @@ description: |
   Everything happens in **OpenMasjidOS → Settings → WhatsApp**.
 
   1. Switch on **Send messages over WhatsApp**, then press **Install OpenWA** (that is
-     this app). Invent a long random **gateway key** when asked, and keep it somewhere
-     safe — it is applied when the app first starts, so editing it later will not
-     replace it.
+     this app). When asked for an **OpenWA key**, make up a long random one and keep a
+     copy. Do not leave it blank, or OpenMasjidOS cannot connect.
   2. Back in **Settings → WhatsApp**, paste the same key into **OpenWA key** and press
      **Save**.
   3. Under **Link your phone**, enter the number to send from and press **Get a code**.
      On that phone, open WhatsApp → **Settings → Linked devices → Link with phone
      number** and type the code.
+
+  The key is only read the first time the app starts. To change it later, turn WhatsApp off
+  with **Also remove OpenWA and delete everything**, then set it up again with the new key.
 
   **Do not create a session or link a phone on this app's own screen.** OpenMasjidOS
   makes the one connection it needs, and a second one gets in its way.
@@ -79,9 +81,16 @@ description: |
 
   The gateway is reachable on the masjid's own network only. It is deliberately not
   offered over the internet — it holds a live, logged-in WhatsApp session, and that
-  is not something to publish. Keep the gateway key secret: anyone on your network
+  is not something to publish. Keep the OpenWA key secret: anyone on your network
   who has it can **read the chats** on the linked number as well as send as it. The
   gateway also keeps its own record of messages, on your server.
+
+  It does **not** download the photos, voice notes, videos or files people send to the
+  number. Only the text or caption is kept, with the file's type and size. Earlier versions
+  did download them, and updating does not delete what is already stored. To clear it,
+  turn WhatsApp off in **Settings → WhatsApp** and choose **Also remove OpenWA and delete
+  everything**. You then have to set WhatsApp up again. Backups made earlier still hold
+  the old files.
 
   ## Credits
 
@@ -92,17 +101,17 @@ description: |
 
 settings:
   - key: OPENWA_API_KEY
-    label: Gateway key — invent a long random one, letters and numbers only, and paste the same value into OpenMasjidOS → Settings → WhatsApp. Set on first start only.
+    label: OpenWA key — make up a long one (at least 32 letters and numbers) and keep a copy. You will paste it into Settings → WhatsApp next.
     type: password
   - key: OPENWA_ENGINE
-    label: Engine — whatsapp-web.js is safer for the number but uses 300–500 MB; baileys uses 30–80 MB and carries a higher ban risk
+    label: How it connects to WhatsApp — keep whatsapp-web.js unless memory is very short. baileys uses less, but your number is more likely to be banned.
     type: select
     options:
       - whatsapp-web.js
       - baileys
     default: whatsapp-web.js
   - key: OPENWA_MEM_LIMIT
-    label: Memory ceiling for this app — 2 GB suits one whatsapp-web.js session; drop to 1 GB only if you chose baileys
+    label: Most memory it may use — keep 2g (2 GB). Choose 1g only if you picked baileys above.
     type: select
     options:
       - 1g
