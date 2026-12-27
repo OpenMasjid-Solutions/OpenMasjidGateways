@@ -102,6 +102,12 @@ test('neither container can be given more than it needs', () => {
   brokenSignal(signalCompose, '- signal-data:/home', '- /srv:/home', /sensitive host path/);
 });
 
+test('signal-cli can start: its /init needs setuid, which no-new-privileges blocks', () => {
+  const locked = '    security_opt:\n      - no-new-privileges:true\n';
+  brokenSignal(signalCompose, '\n  gateway:', `${locked}\n  gateway:`, /"signal-cli": "security_opt" must be left out/);
+  brokenSignal(signalCompose, locked, '', /"gateway": "security_opt" must be/);
+});
+
 test('the account is kept where the platform backs it up', () => {
   brokenSignal(signalCompose, '\n  signal-data:', '\n  signal-data:\n    name: mine', /pre-existing Docker volume/);
   brokenSignal(signalCompose, '\n  signal-data:', '\n  signal-data:\n    external: true', /pre-existing Docker volume/);

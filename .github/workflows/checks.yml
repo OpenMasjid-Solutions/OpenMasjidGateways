@@ -43,3 +43,13 @@ jobs:
           test "$(ask -H 'Authorization: Bearer test')" = 502 # nothing behind it here
           test "$(docker exec gateway id -u)" != 0
           if docker exec gateway node healthcheck.mjs; then echo "::error::healthy with nothing behind it"; exit 1; fi
+          docker rm -f gateway
+      # signal-cli has settings it cannot start under, which no check of the file can find.
+      - name: Both containers start together, and answer
+        env:
+          OPENMASJID_APP_SECRET: test
+        run: |
+          set -euo pipefail
+          docker tag signal-gateway "$(docker compose -f signal/docker-compose.yml config --images | grep /signal-gateway:)"
+          docker compose -f signal/docker-compose.yml up -d --wait --wait-timeout 180 || { docker compose -f signal/docker-compose.yml logs; exit 1; }
+          curl --fail -sS -H 'Authorization: Bearer test' http://127.0.0.1:8093/v1/about

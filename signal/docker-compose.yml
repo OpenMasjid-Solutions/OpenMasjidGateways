@@ -27,8 +27,8 @@ services:
     volumes:
       # The Signal account's own keys. Losing them means registering the number again.
       - signal-data:/home/.local/share/signal-cli
-    security_opt:
-      - no-new-privileges:true
+    # No `security_opt: no-new-privileges` here, unlike the gateway: this image starts as an
+    # ordinary user, and its /init needs the setuid s6-overlay-suexec. With it, it crash-loops.
 
   gateway:
     # The tag is this package's own version (manifest.yaml); change both together.

@@ -147,7 +147,7 @@ const SIGNAL_SERVICES = {
       JSON_RPC_IGNORE_STICKERS: 'true',
     },
     volumes: ['signal-data:/home/.local/share/signal-cli'],
-    security_opt: ['no-new-privileges:true'],
+    // No security_opt: under no-new-privileges the image's setuid s6-overlay-suexec fails, and it crash-loops.
   },
   gateway: {
     restart: 'unless-stopped',
