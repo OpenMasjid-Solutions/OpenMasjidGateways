@@ -22,4 +22,24 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm run check
+      # Every *.test.mjs in the repository, signal/proxy's included.
       - run: npm test
+
+  # The proxy image, run the way signal/docker-compose.yml runs it.
+  signal-proxy-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t signal-gateway signal/proxy
+      - name: It asks for a key, and will not start without one
+        run: |
+          set -euo pipefail
+          run="docker run --read-only --cap-drop ALL --security-opt no-new-privileges:true -e UPSTREAM=http://127.0.0.1:1"
+          if $run --rm -e OPENMASJID_APP_SECRET= signal-gateway; then echo "::error::started without a key"; exit 1; fi
+          $run -d --name gateway -e OPENMASJID_APP_SECRET=test -p 8093:8080 signal-gateway
+          curl -s --retry 10 --retry-connrefused --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8093/
+          ask() { curl -s -o /dev/null -w '%{http_code}' "$@" http://127.0.0.1:8093/v1/about; }
+          test "$(ask)" = 401
+          test "$(ask -H 'Authorization: Bearer test')" = 502 # nothing behind it here
+          test "$(docker exec gateway id -u)" != 0
+          if docker exec gateway node healthcheck.mjs; then echo "::error::healthy with nothing behind it"; exit 1; fi

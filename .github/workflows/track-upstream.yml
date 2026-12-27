@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 OpenMasjid-Solutions
 #
-# Follow upstream OpenWA releases onto the DEV CHANNEL, automatically.
+# Follow upstream OpenWA and signal-cli-rest-api releases onto the DEV CHANNEL, automatically.
 #
 # NOTE ON WHERE THIS FILE LIVES: a `schedule:` trigger only fires from the repository's
 # DEFAULT branch, so this workflow must exist on `main` even though every change it
@@ -10,15 +10,15 @@
 # It never touches `main` and never tags a release. Promotion to stable — the thing
 # that reaches every masjid — stays a human decision; see scripts/sync-upstream.mjs
 # for why that split is the whole point.
-name: Track upstream OpenWA
+name: Track upstream releases
 
 on:
   schedule:
-    - cron: '23 5 * * *' # daily; upstream ships every few days
+    - cron: '23 5 * * *' # daily; OpenWA ships every few days
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: track-upstream
@@ -27,6 +27,11 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+      signal: ${{ steps.sync.outputs.signal }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +44,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Resolve the newest upstream release and pin its digest
+      - name: Resolve the newest upstream releases and pin their digests
         id: sync
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -56,25 +61,46 @@ jobs:
 
       - name: Commit to dev
         if: steps.sync.outputs.changed == 'true'
+        env:
+          SUMMARY: ${{ steps.sync.outputs.summary }}
+          DIGESTS: ${{ steps.sync.outputs.digests }}
         run: |
           set -euo pipefail
           # This job checked out `dev` and may only ever write to `dev`.
           test "$(git rev-parse --abbrev-ref HEAD)" = "dev"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docker-compose.yml manifest.yaml
-          git commit -m "chore(dev): track OpenWA ${{ steps.sync.outputs.upstream }} (${{ steps.sync.outputs.version }})
+          git add docker-compose.yml manifest.yaml signal/docker-compose.yml signal/manifest.yaml
+          git commit -m "chore(dev): track $SUMMARY
 
-          Image pinned to ${{ steps.sync.outputs.digest }}.
+          Images pinned to $DIGESTS.
           Dev channel only — stable is promoted by hand."
           git push origin HEAD:refs/heads/dev
 
+  # The Signal package's own image is tagged with the package version, which has just moved.
+  # If this fails, re-run it: tomorrow's run will find nothing new and will not build it.
+  signal-image:
+    needs: sync
+    if: needs.sync.outputs.signal == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-signal-proxy.yml
+    with:
+      ref: dev
+
+  # After the image, so the catalog never names one that is not there yet.
+  catalog:
+    needs: [sync, signal-image]
+    if: ${{ !cancelled() && needs.sync.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
       # Optional: nudge the catalog to rebuild now instead of waiting for its hourly
       # cron. Needs a PAT with `repo` on OpenMasjidAPPS in CATALOG_DISPATCH_TOKEN;
       # without the secret this step does nothing and the hourly rebuild still picks the
       # change up — the schedule is the floor under this, not the other way round.
       - name: Ask the catalog to rebuild
-        if: steps.sync.outputs.changed == 'true'
         env:
           # This step only: the token can write to the production catalog, so no step that
           # runs third-party code may see it. (`if:` cannot read secrets, hence the shell test.)

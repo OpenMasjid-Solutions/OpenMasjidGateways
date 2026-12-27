@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Copyright (C) 2026 OpenMasjid-Solutions -->
+<!-- Original artwork. Deliberately not the Signal mark, its speech bubble or its blue: a
+     radio mast sending waves both ways, so the tile never implies an official Signal product. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Signal Gateway">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a5a2b"/>
+      <stop offset="1" stop-color="#57351a"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <rect width="512" height="512" rx="112" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="4"/>
+
+  <g fill="none" stroke="#fbf3e6" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The mast. -->
+    <path d="M256 226 178 408M256 226l78 182M207 340h98"/>
+    <!-- Waves, left and right. -->
+    <path d="M196 244a76 76 0 0 1 0-108M316 136a76 76 0 0 1 0 108"/>
+    <path d="M146 294a147 147 0 0 1 0-208M366 86a147 147 0 0 1 0 208" stroke-opacity="0.6"/>
+  </g>
+  <circle cx="256" cy="190" r="32" fill="#f2b84b"/>
+</svg>

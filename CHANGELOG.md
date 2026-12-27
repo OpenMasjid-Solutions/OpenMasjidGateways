@@ -8,6 +8,10 @@ Changes to this packaging, newest first. For OpenWA itself, see its
 
 ## Unreleased
 
+### Added
+- A second app in this repository: the **Signal Gateway** (`signal-gateway`), in `signal/`. It
+  is installed, versioned and released on its own. Nothing about the WhatsApp gateway changes.
+
 ### Privacy
 - **Files people send to the masjid's number are no longer downloaded.** Until now OpenWA
   saved every photo, voice note, video and document from anyone, up to 50 MB each, and kept

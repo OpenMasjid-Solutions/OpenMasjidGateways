@@ -2,7 +2,7 @@
   "name": "openmasjid-wa",
   "version": "0.0.0",
   "private": true,
-  "description": "Packaging only: OpenWA (MIT, rmyndharis/OpenWA) as an OpenMasjidOS app. No application code lives here.",
+  "description": "OpenMasjidOS messaging gateways: OpenWA packaged for WhatsApp (root), and signal-cli-rest-api behind a key-checking proxy for Signal (signal/).",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {

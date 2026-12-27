@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 OpenMasjid-Solutions
+#
+# Build signal/proxy for amd64 and arm64, and publish it as
+#   ghcr.io/openmasjid-solutions/signal-gateway:<version in signal/manifest.yaml>
+#
+# A published version is never replaced: the catalog names an image by it, so its content must
+# not change afterwards. A change to the proxy needs a new version in signal/manifest.yaml and
+# signal/docker-compose.yml.
+#
+# After the first run, make the package Public (organisation → Packages → signal-gateway →
+# Package settings), or no masjid can download it.
+#
+# Releasing: run this by hand on `main` with the release version, pin the digest it prints in
+# signal/docker-compose.yml, then tag that commit signal-vX.Y.Z. The tag then finds the
+# version already published, and changes nothing.
+name: Build Signal proxy
+
+on:
+  push:
+    branches: [dev]
+    tags: ['signal-v*']
+    paths: ['signal/proxy/**', 'signal/manifest.yaml']
+  workflow_dispatch:
+  # From track-upstream.yml: a push made with the workflow token starts no other workflow.
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-signal-proxy
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/openmasjid-solutions/signal-gateway
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - run: node --test signal/proxy/__tests__/*.test.mjs
+
+      - name: Check the version belongs to this branch or tag
+        id: version
+        env:
+          REF_NAME: ${{ inputs.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' signal/manifest.yaml)
+          case "$REF_NAME" in
+            dev)       pattern='^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$' ;;
+            main)      pattern='^[0-9]+\.[0-9]+\.[0-9]+$' ;;
+            signal-v*) pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
+                       test "signal-v$version" = "$REF_NAME" || { echo "::error::$REF_NAME carries version $version"; exit 1; } ;;
+            *)         echo "::error::images are only published from dev, main or a signal-v* tag"; exit 1 ;;
+          esac
+          [[ "$version" =~ $pattern ]] || { echo "::error::version '$version' cannot be published from $REF_NAME"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Is this version already published?
+        id: published
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_NAME: ${{ inputs.ref || github.ref_name }}
+        run: |
+          if ! docker buildx imagetools inspect "$IMAGE:$VERSION"; then
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$REF_NAME" == signal-v* ]]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$VERSION is already published. Raise the version in signal/manifest.yaml and signal/docker-compose.yml."
+            exit 1
+          fi
+
+      # No emulator is needed for arm64: the Dockerfile runs nothing while building.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        if: steps.published.outputs.yes == 'false'
+        with:
+          context: signal/proxy
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+
+      - name: Print the digest to pin
+        if: steps.published.outputs.yes == 'false'
+        run: echo "$IMAGE:${{ steps.version.outputs.version }}@${{ steps.build.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"

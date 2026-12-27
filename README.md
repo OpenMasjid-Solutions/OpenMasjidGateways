@@ -3,7 +3,11 @@
 
 # OpenMasjidWA — OpenWA, packaged for OpenMasjidOS
 
-This repository contains **no application code**. It is the packaging that lets
+> **This repository holds two separate apps.** Everything at the root is the WhatsApp
+> gateway (`openwa`), described here. The Signal gateway (`signal-gateway`) is in
+> [`signal/`](signal/README.md), with its own version and its own release tags (`signal-v*`).
+
+The WhatsApp package contains **no application code**. It is the packaging that lets
 [OpenWA](https://github.com/rmyndharis/OpenWA) — a free, MIT-licensed, self-hosted
 WhatsApp API gateway by [rmyndharis](https://github.com/rmyndharis) — be installed
 from the OpenMasjidOS App Store with one click.
@@ -103,8 +107,8 @@ two cannot connect.
 
 ```bash
 npm ci --ignore-scripts
-npm run check   # the package's invariants
-npm test        # the scripts' own tests
+npm run check   # both packages' invariants
+npm test        # the scripts' and the Signal proxy's own tests
 ```
 
 The same three run on every push and pull request.

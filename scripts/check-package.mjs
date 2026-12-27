@@ -7,16 +7,20 @@
  *
  * These mirror OpenMasjidAPPS' own gates — CLAUDE.md §2, §3b and §4C. They are not a
  * substitute for the catalog build, which is authoritative; they are the fast copy.
+ * validate-compose.mjs is that repo's file, copied unchanged: when it changes there, copy
+ * it again rather than editing it here.
  *
  * Usage: npm ci --ignore-scripts && npm run check
  */
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import YAML from 'yaml';
+import { validateCompose } from './validate-compose.mjs';
 
-/** Every broken invariant in these two files, as readable sentences. */
-export function checkPackage(composeText, manifestText) {
-  const problems = [];
+/** What holds for both packages: the catalog's own compose rules, and the platform contract. */
+function start(id, composeText, manifestText) {
+  const problems = [...validateCompose(composeText).errors];
   const check = (ok, msg) => {
     if (!ok) problems.push(msg);
   };
@@ -24,15 +28,19 @@ export function checkPackage(composeText, manifestText) {
   const compose = YAML.parse(composeText);
   const manifest = YAML.parse(manifestText);
 
-  // ── the platform contract ───────────────────────────────────────────────────────
-  check(manifest.id === 'openwa', `manifest id must be "openwa" (the platform hard-codes it), got ${JSON.stringify(manifest.id)}`);
-  check(/^[a-z0-9][a-z0-9-]{0,79}$/.test(String(manifest.id)), 'manifest id must be kebab-case');
+  check(manifest.id === id, `manifest id must be "${id}" (the platform hard-codes it), got ${JSON.stringify(manifest.id)}`);
   check(typeof manifest.name === 'string' && manifest.name.trim() !== '', 'manifest name is required');
   check(typeof manifest.version === 'string' && manifest.version.trim() !== '', 'manifest version is required');
   check(
     ['displays', 'donations', 'community', 'quran', 'admin', 'utilities'].includes(manifest.category),
     `manifest category ${JSON.stringify(manifest.category)} is not one of the six`,
   );
+  return { problems, check, compose, manifest };
+}
+
+/** Every broken invariant in the WhatsApp package's two files, as readable sentences. */
+export function checkPackage(composeText, manifestText) {
+  const { problems, check, compose, manifest } = start('openwa', composeText, manifestText);
 
   // The gateway holds a live WhatsApp session. It must never be offered to the internet,
   // and it needs no Fabric capability of its own — the platform calls IN to it.
@@ -125,16 +133,110 @@ export function checkPackage(composeText, manifestText) {
   return { problems, image, version: manifest.version };
 }
 
+/** The Signal package's two services, whole: anything added, dropped or changed is a problem.
+ *  Images and the health check's timings are looked at separately. */
+const SIGNAL_SERVICES = {
+  'signal-cli': {
+    restart: 'unless-stopped',
+    environment: {
+      MODE: 'json-rpc',
+      JSON_RPC_RECEIVE_MODE: 'manual',
+      JSON_RPC_TRUST_NEW_IDENTITIES: 'on-first-use',
+      JSON_RPC_IGNORE_STORIES: 'true',
+      JSON_RPC_IGNORE_AVATARS: 'true',
+      JSON_RPC_IGNORE_STICKERS: 'true',
+    },
+    volumes: ['signal-data:/home/.local/share/signal-cli'],
+    security_opt: ['no-new-privileges:true'],
+  },
+  gateway: {
+    restart: 'unless-stopped',
+    depends_on: ['signal-cli'],
+    environment: { OPENMASJID_APP_SECRET: '${OPENMASJID_APP_SECRET:-}', UPSTREAM: 'http://signal-cli:8080' },
+    ports: ['8093:8080'],
+    read_only: true,
+    cap_drop: ['ALL'],
+    security_opt: ['no-new-privileges:true'],
+  },
+};
+
+/** Every broken invariant in signal/'s two files, as readable sentences. */
+export function checkSignalPackage(composeText, manifestText) {
+  const { problems, check, compose, manifest } = start('signal-gateway', composeText, manifestText);
+
+  check(manifest.category === 'utilities', 'manifest category must be "utilities"');
+  check(
+    isDeepStrictEqual(manifest.fabric, { provides: [{ capability: 'signal' }] }),
+    'manifest must provide exactly the "signal" capability — without it OpenMasjidOS issues no key, and the gateway cannot start',
+  );
+  for (const forbidden of ['tunnel', 'sso', 'notifications', 'stripe', 'domain', 'email', 'whatsapp', 'https']) {
+    check(manifest[forbidden] == null, `manifest must not set "${forbidden}" — this app is LAN-only and the platform calls in to it`);
+  }
+  check(manifest.settings == null, 'manifest must not ask for settings — OpenMasjidOS makes the key itself');
+  check(
+    /dedicated phone number/i.test(manifest.description) && /takes it off any phone/i.test(manifest.description),
+    'the description must say to use a dedicated phone number, and that registering takes it off any phone using it',
+  );
+  check(
+    !/\bqr\b|qrcode|linked devices?/i.test(composeText + manifestText),
+    'this app is a primary Signal account: nothing may mention QR codes or linked devices',
+  );
+
+  const services = compose.services ?? {};
+  for (const name of new Set([...Object.keys(SIGNAL_SERVICES), ...Object.keys(services)])) {
+    const wanted = SIGNAL_SERVICES[name];
+    if (!wanted || !services[name]) {
+      check(false, `expected exactly the services "signal-cli" and "gateway"; "${name}" is ${wanted ? 'missing' : 'extra'}`);
+      continue;
+    }
+    const { image: _image, healthcheck: _healthcheck, ...rest } = services[name];
+    for (const key of new Set([...Object.keys(wanted), ...Object.keys(rest)])) {
+      check(
+        isDeepStrictEqual(rest[key], wanted[key]),
+        `service "${name}": "${key}" must be ${JSON.stringify(wanted[key]) ?? 'left out'}, got ${JSON.stringify(rest[key]) ?? 'nothing'}`,
+      );
+    }
+  }
+  check(
+    isDeepStrictEqual(compose.volumes, { 'signal-data': null }),
+    'the only volume must be a plain "signal-data" — the platform names it and backs it up',
+  );
+  check(
+    isDeepStrictEqual(services.gateway?.healthcheck?.test, ['CMD', 'node', 'healthcheck.mjs']),
+    'the gateway health check must run healthcheck.mjs inside the container — the proxy has no route without a key',
+  );
+
+  const image = String(services['signal-cli']?.image ?? '');
+  check(
+    /^bbernhard\/signal-cli-rest-api:\d+\.\d+(\.\d+)?@sha256:[0-9a-f]{64}$/.test(image),
+    `signal-cli must be the upstream image pinned by tag AND digest, got ${JSON.stringify(image)}`,
+  );
+  const [gatewayTag, gatewayDigest] = String(services.gateway?.image ?? '').split('@');
+  check(
+    gatewayTag === `ghcr.io/openmasjid-solutions/signal-gateway:${manifest.version}`,
+    `the gateway image must be tagged with the manifest version ${manifest.version}, got ${JSON.stringify(gatewayTag)}`,
+  );
+  check(
+    gatewayDigest ? /^sha256:[0-9a-f]{64}$/.test(gatewayDigest) : /-dev\.\d+$/.test(manifest.version),
+    'a stable release must pin the gateway image by digest',
+  );
+
+  return { problems, image, version: manifest.version };
+}
+
 // ── report ──────────────────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { problems, image, version } = checkPackage(
-    readFileSync('docker-compose.yml', 'utf8'),
-    readFileSync('manifest.yaml', 'utf8'),
-  );
-  if (problems.length) {
-    console.error(`✗ ${problems.length} problem(s):`);
-    for (const p of problems) console.error(`   - ${p}`);
-    process.exit(1);
+  for (const [name, dir, check] of [['openwa', '', checkPackage], ['signal-gateway', 'signal/', checkSignalPackage]]) {
+    const { problems, image, version } = check(
+      readFileSync(`${dir}docker-compose.yml`, 'utf8'),
+      readFileSync(`${dir}manifest.yaml`, 'utf8'),
+    );
+    if (problems.length) {
+      console.error(`✗ ${name}: ${problems.length} problem(s):`);
+      for (const p of problems) console.error(`   - ${p}`);
+      process.exitCode = 1;
+    } else {
+      console.log(`✓ ${name} is consistent — ${image}, manifest ${version}`);
+    }
   }
-  console.log(`✓ package is consistent — ${image}, manifest ${version}`);
 }

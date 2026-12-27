@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 OpenMasjid-Solutions
+#
+# The Signal gateway, packaged for OpenMasjidOS.
+#
+#   OpenMasjidOS ──key──▶ gateway (the one published port) ──▶ signal-cli (not published)
+#
+# signal-cli-rest-api asks nobody for a key, so it must never have a `ports:` of its own.
+services:
+  signal-cli:
+    # Digest-pinned: the tag alone can be moved to different content.
+    # bbernhard/signal-cli-rest-api:0.102
+    image: bbernhard/signal-cli-rest-api:0.102@sha256:6b35b3527459aec9c459398de33f4f229239b3f17b0989d4bceb5191ad71fca9
+    restart: unless-stopped
+    environment:
+      MODE: json-rpc
+      # Fetch messages from Signal only while OpenMasjidOS is listening. In the default mode,
+      # whatever arrives while it is not is dropped.
+      JSON_RPC_RECEIVE_MODE: manual
+      # Refuse messages from somebody whose key has changed: a new phone, or a stolen number.
+      JSON_RPC_TRUST_NEW_IDENTITIES: on-first-use
+      JSON_RPC_IGNORE_STORIES: "true"
+      JSON_RPC_IGNORE_AVATARS: "true"
+      JSON_RPC_IGNORE_STICKERS: "true"
+      # Not JSON_RPC_IGNORE_ATTACHMENTS: a voice note not downloaded on arrival is lost. The
+      # gateway deletes old files every hour instead.
+    volumes:
+      # The Signal account's own keys. Losing them means registering the number again.
+      - signal-data:/home/.local/share/signal-cli
+    security_opt:
+      - no-new-privileges:true
+
+  gateway:
+    # The tag is this package's own version (manifest.yaml); change both together.
+    image: ghcr.io/openmasjid-solutions/signal-gateway:0.1.0-dev.1
+    restart: unless-stopped
+    depends_on:
+      - signal-cli
+    environment:
+      # Made by OpenMasjidOS at install. Empty, the gateway refuses to start.
+      OPENMASJID_APP_SECRET: ${OPENMASJID_APP_SECRET:-}
+      UPSTREAM: http://signal-cli:8080
+    ports:
+      - "8093:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # signal-cli runs on Java, and is slow to start on a Raspberry Pi.
+      start_period: 120s
+
+volumes:
+  signal-data:

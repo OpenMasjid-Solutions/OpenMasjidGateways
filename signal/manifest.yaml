@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 OpenMasjid-Solutions
+#
+# `version` is the version of THIS PACKAGE, not of signal-cli-rest-api, and is also the tag of
+# the gateway image in docker-compose.yml. On dev it must stay a prerelease ahead of the
+# newest signal-v* release.
+id: signal-gateway
+name: Signal Gateway
+tagline: Let the masjid send and receive Signal messages from a number of its own
+category: utilities
+version: 0.1.0-dev.1
+author: bbernhard and AsamK (signal-cli) — packaged by OpenMasjid-Solutions
+license: MIT, GPL-3.0 (signal-cli) and AGPL-3.0 (gateway)
+icon: icon.svg
+
+description: |
+  This app gives OpenMasjidOS a Signal number of its own, so it can send your team alerts
+  and answer their commands on Signal.
+
+  You do not use it day to day. Everything is set up in **OpenMasjidOS → Settings →
+  Messaging → Signal**, and this app has no screen of its own.
+
+  ## ⚠️ Use a dedicated phone number
+
+  **This app becomes the main Signal account for the number you give it.** It is not an extra
+  device next to somebody's phone. **Registering a number here takes it off any phone or
+  Signal app using it now**, and that phone stops getting its Signal messages.
+
+  So use a number kept only for this. Never use a personal number, or one the masjid already
+  uses on Signal. The number must be able to receive one text message or phone call, for the
+  verification code.
+
+  **This is not an official Signal app.** It uses signal-cli, a free program that is not made
+  or supported by Signal.
+
+  ## Setting it up
+
+  1. Install this app. There is nothing to fill in: OpenMasjidOS makes the key itself.
+  2. Go to **Settings → Messaging → Signal** and follow the steps there. You will enter the
+     number, solve Signal's "are you human" check, and type in the code Signal sends you.
+  3. Choose a **Registration PIN** and keep a copy. It stops somebody else from registering
+     your number.
+
+  ## Kept on your network
+
+  The gateway can only be reached on the masjid's own network, never from the internet, and
+  it refuses every request that does not carry the key OpenMasjidOS made for it.
+
+  Files that people send to the number are deleted from this server within about two hours.
+
+  ## Backups
+
+  The Signal account is included in OpenMasjidOS backups, so restoring one brings the number
+  back without registering it again. Keep backups somewhere safe: whoever has one can use the
+  masjid's Signal account. Never run the same account on two servers at once.
+
+  ## Credits
+
+  [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) by bbernhard (MIT)
+  and [signal-cli](https://github.com/AsamK/signal-cli) by AsamK (GPL-3.0), unmodified and
+  pinned by image digest. The gateway in front of them, and this package, are by
+  OpenMasjid-Solutions. Signal is a trademark of Signal Technology Foundation, which has no
+  part in this app.
+
+fabric:
+  provides:
+    - capability: signal
+
+ports:
+  - container: 8080
+    label: Gateway (for OpenMasjidOS only)
