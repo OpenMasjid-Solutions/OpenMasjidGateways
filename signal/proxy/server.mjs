@@ -22,7 +22,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 // Matched against the raw request target, never a decoded one, so a query, a `//`, a `..`
 // or any other escape simply is not on the list. Upstream decodes the number twice.
 const PHONE = '(?:\\+|%2[Bb])[1-9]\\d{5,14}';
-/** What /v1/accounts gives an account that has no number. */
+/** A number, or the account id: how somebody who hides their number is known. */
 const ACCOUNT = `(?:${PHONE}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})`;
 const FILE = '[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}';
 const ROUTES = [
@@ -35,6 +35,8 @@ const ROUTES = [
   ['PUT', `/v1/profiles/${ACCOUNT}`],
   ['POST', `/v1/unregister/${ACCOUNT}`],
   ['DELETE', `/v1/devices/${ACCOUNT}/local-data`],
+  ['GET', `/v1/identities/${ACCOUNT}`],
+  ['PUT', `/v1/identities/${ACCOUNT}/trust/${ACCOUNT}`],
   ['POST', '/v2/send'],
   ['GET', `/v1/attachments/${FILE}`],
   ['DELETE', `/v1/attachments/${FILE}`],

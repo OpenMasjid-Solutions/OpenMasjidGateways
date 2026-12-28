@@ -43,18 +43,21 @@ masjid. So it publishes no port, and `proxy/server.mjs` (Node, no dependencies) 
   | `PUT /v1/profiles/{number}` | Set the display name |
   | `POST /v1/unregister/{number}` | Unregister from Signal |
   | `DELETE /v1/devices/{number}/local-data` | Delete the account's data here |
+  | `GET /v1/identities/{number}` | The keys and safety numbers of people it knows |
+  | `PUT /v1/identities/{number}/trust/{recipient}` | Trust somebody again after they move to a new phone |
   | `POST /v2/send` | Send a message |
   | `GET /v1/receive/{number}` | WebSocket: messages arriving |
   | `GET`, `DELETE /v1/attachments/{id}` | Fetch or delete a file somebody sent |
 
   `{number}` is `+` or `%2B` and the digits. Except when registering, it may also be the account
-  id, which is how `/v1/accounts` lists an account that has no number. Bodies stop at 1 MB.
+  id, which is how `/v1/accounts` lists an account that has no number. `{recipient}` takes
+  either form too. Bodies stop at 1 MB.
 - WebSocket bytes are passed on untouched, pings included. When one side closes, so does the other.
 - Every hour it deletes the files that were already there an hour before. signal-cli would
   otherwise keep everything anybody ever sent.
 - It logs no key, number, address or message. **signal-cli-rest-api does log the address of each
-  request**, which includes the phone number and the one-time verification code. That log stays
-  on the server, and upstream has no setting to turn it off.
+  request**, which includes the phone number, the one-time verification code and the account id
+  of anybody trusted again. That log stays on the server, and upstream has no setting to turn it off.
 
 ## Backups
 

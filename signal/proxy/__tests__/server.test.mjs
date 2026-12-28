@@ -86,6 +86,10 @@ const ALLOWED = [
   ['POST', `/v1/unregister/${NUMBER}`],
   ['DELETE', `/v1/devices/${NUMBER}/local-data`],
   ['DELETE', `/v1/devices/${ACI}/local-data`],
+  ['GET', `/v1/identities/${NUMBER}`],
+  ['GET', `/v1/identities/${ACI}`],
+  ['PUT', `/v1/identities/${NUMBER}/trust/${ACI}`],
+  ['PUT', `/v1/identities/${ACI}/trust/${NUMBER}`],
   ['POST', '/v2/send'],
   ['GET', '/v1/attachments/abc_-123.m4a'],
   ['DELETE', '/v1/attachments/abc_-123.m4a'],
@@ -156,6 +160,13 @@ test('everything else is 404, even with the key, and never reaches signal-cli', 
     ['POST', `/v1/register/${NUMBER}%2Fverify`], ['POST', `/v1/register/${ACI}`], ['POST', `/v1/register/${NUMBER}?captcha=x`],
     ['POST', `/v1/register/${NUMBER}/verify/`], ['POST', `/v1/register/${NUMBER}/verify/12345`], ['POST', `/v1/register/${NUMBER}/verify/12345a`],
     ['POST', '/v1/unregister/me'], ['POST', '/v1/unregister/%2B1'], ['POST', '/v1/unregister/%2B1234567890123456'],
+    // Trusting somebody again: only these two methods, and only a whole number or account id.
+    ['DELETE', `/v1/identities/${NUMBER}`], ['PUT', `/v1/identities/${NUMBER}`], ['GET', '/v1/identities'], ['GET', '/v1/identities/me'],
+    ['GET', `/v1/identities/${NUMBER}/trust/${ACI}`], ['POST', `/v1/identities/${NUMBER}/trust/${ACI}`], ['DELETE', `/v1/identities/${NUMBER}/trust/${ACI}`],
+    ['PUT', `/v1/identities/${NUMBER}/trust`], ['PUT', `/v1/identities/${NUMBER}/trust/`], ['PUT', `/v1/identities/${NUMBER}/trust/somebody`],
+    ['PUT', `/v1/identities/${NUMBER}/trust/${ACI}x`], ['PUT', `/v1/identities/${NUMBER}/trust/${ACI}/`], ['PUT', `/v1/identities/${NUMBER}/trust/..`],
+    ['PUT', `/v1/identities/${NUMBER}/trust/../../groups/${NUMBER}`], ['PUT', `/v1/identities/${NUMBER}/trust/%2e%2e%2f${ACI}`],
+    ['PUT', `/v1/identities/${NUMBER}//trust/${ACI}`], ['PUT', `/v1/identities/${NUMBER}/trust/${ACI}?trust_all_known_keys=true`], ['GET', `/v1/identities/${NUMBER}?x=1`],
     // The WebSocket route, asked for without a WebSocket.
     ['GET', `/v1/receive/${NUMBER}`],
   ];
@@ -340,6 +351,7 @@ test('the health check asks signal-cli itself', async () => {
 test('requests write nothing to the log', async (t) => {
   const calls = ['log', 'info', 'warn', 'error'].map((m) => t.mock.method(console, m, () => {}));
   await ask('POST', `/v1/register/${NUMBER}/verify/123456`, { body: '{"pin":"1234"}' });
+  await ask('PUT', `/v1/identities/${NUMBER}/trust/${ACI}`, { body: '{"verified_safety_number":"12345"}' });
   await ask('GET', '/nowhere');
   await ask('GET', '/v1/about', { headers: {} });
   reply = (res) => res.destroy();
