@@ -7,7 +7,7 @@ FROM node:22.23.5-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff258331
 
 LABEL org.opencontainers.image.title="Signal Gateway" \
       org.opencontainers.image.description="Key-checking proxy in front of signal-cli-rest-api, for OpenMasjidOS." \
-      org.opencontainers.image.source="https://github.com/OpenMasjid-Solutions/OpenMasjidWA" \
+      org.opencontainers.image.source="https://github.com/OpenMasjid-Solutions/OpenMasjidGateways" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
 WORKDIR /app
